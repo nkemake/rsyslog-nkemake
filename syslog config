@@ -1,0 +1,47 @@
+# ============================
+# Accept remote logs over UDP and TCP
+# ============================
+module(load="imudp")
+input(type="imudp" port="514")
+
+module(load="imtcp")
+input(type="imtcp" port="514")
+
+# ============================
+# Templates for remote logging structure
+# ============================
+template(name="RemoteMessages" type="string" string="/var/log/%HOSTNAME%/messages")
+template(name="RemoteSecure"   type="string" string="/var/log/%HOSTNAME%/secure")
+template(name="RemoteCron"     type="string" string="/var/log/%HOSTNAME%/cron")
+template(name="RemoteMaillog"  type="string" string="/var/log/%HOSTNAME%/maillog")
+template(name="RemoteKern"     type="string" string="/var/log/%HOSTNAME%/kern.log")
+template(name="RemoteAudit"    type="string" string="/var/log/%HOSTNAME%/audit/audit.log")
+template(name="RemoteDefault"  type="string" string="/var/log/%HOSTNAME%/%PROGRAMNAME%.log")
+
+# ============================
+# Rules for remote logs
+# ============================
+
+# Only apply rules to logs from remote sources
+if ($fromhost-ip != '127.0.0.1' and $fromhost-ip != '::1') then {
+
+    # Facility-based routing to mimic local log structure
+    auth,authpriv.*        action(type="omfile" dynaFile="RemoteSecure")
+    cron.*                 action(type="omfile" dynaFile="RemoteCron")
+    mail.*                 action(type="omfile" dynaFile="RemoteMaillog")
+    kern.*                 action(type="omfile" dynaFile="RemoteKern")
+    *.info;mail.none;authpriv.none;cron.none    action(type="omfile" dynaFile="RemoteMessages")
+
+    # ============================
+    # NEW: Audit log routing
+    # ============================
+    if $programname == 'auditd' then {
+        action(type="omfile" dynaFile="RemoteAudit")
+        stop
+    }
+
+    # Catch-all for other logs (by program name)
+    *.*                    action(type="omfile" dynaFile="RemoteDefault")
+
+    stop
+}
