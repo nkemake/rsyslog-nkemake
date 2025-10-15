@@ -1,0 +1,35 @@
+# ============================
+# Cisco Network Device Logs
+# ============================
+template(name="RemoteCisco" type="string" string="/var/log/%HOSTNAME%/network/cisco.log")
+
+if ($fromhost-ip != '127.0.0.1' and $fromhost-ip != '::1') then {
+
+    # Facility-based routing to mimic local log structure
+    auth,authpriv.*        action(type="omfile" dynaFile="RemoteSecure")
+    cron.*                 action(type="omfile" dynaFile="RemoteCron")
+    mail.*                 action(type="omfile" dynaFile="RemoteMaillog")
+    kern.*                 action(type="omfile" dynaFile="RemoteKern")
+    *.info;mail.none;authpriv.none;cron.none    action(type="omfile" dynaFile="RemoteMessages")
+
+    # ============================
+    # NEW: Audit log routing
+    # ============================
+    if $programname == 'auditd' then {
+        action(type="omfile" dynaFile="RemoteAudit")
+        stop
+    }
+
+    # ============================
+    # NEW: Cisco log routing
+    # ============================
+    if ($programname contains 'cisco' or $fromhost startswith 'sw-' or $fromhost startswith 'cisco-') then {
+        action(type="omfile" dynaFile="RemoteCisco")
+        stop
+    }
+
+    # Catch-all for other logs (by program name)
+    *.*                    action(type="omfile" dynaFile="RemoteDefault")
+
+    stop
+}
